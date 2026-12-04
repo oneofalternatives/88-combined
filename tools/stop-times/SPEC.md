@@ -119,8 +119,10 @@ book prints them; `6311б*` gives no `6311б`, marks `*`.
   direction.
 - Column A goes on in column B when:
   - they share a train number (first or second)
-  - A's last stop is B's first stop
-  - that stop's arrival or departure is printed the same in both
+  - A ends with the stops B starts with: one stop (Лиелварде, scans 48,
+    49) or more (Саулкрасты, Звейниекциемс, scans 60, 75). Only stops with
+    a time count.
+  - at each of them, the arrival or departure is printed the same in both
   - A or B is in a table without the station
 - Column A also goes on in column B when the table is split over two
   pages (scans 95, 96, 99: to Бигосово, Пыталово, Пярну-груз.):

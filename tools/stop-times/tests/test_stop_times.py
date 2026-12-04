@@ -256,6 +256,22 @@ def test_run_goes_on_in_a_table_without_the_station(write_book):
         ("6005", "Айзкраукле", RIGA)]
 
 
+def test_run_goes_on_in_a_table_that_overlaps_it(write_book):
+    # As scans 60, 75: Riga—Звейниекциемс, then Саулкрасты—Лимбажи printed
+    # apart, two stops shared, Кишупе passed in both. 6003 shares the stops
+    # but not the times: another train.
+    riga = suburban_table([RIGA, "Саулкрасты", "Кишупе", "Звейниекциемс"],
+                          [("—", "09.18"), ("10.14", "10.15"), ("—", "—"), ("10.20,5", "10.21")],
+                          [("—", "12.00"), ("12.30", "12.31"), ("—", "—"), ("12.40", "—")])
+    far = suburban_table(["Саулкрасты", "Кишупе", "Звейниекциемс", "Лимбажи"],
+                         [("10.14", "10.15"), ("—", "—"), ("10.20,5", "10.21"), ("11.09", "—")],
+                         [("13.30", "13.31"), ("—", "—"), ("13.40", "13.41"), ("14.30", "—")])
+    write_book(3, [("suburban", [riga])], folios=[2])
+    d = write_book(4, [("suburban", [far])], folios=[4])
+    assert [(r["number"], r["to"]) for r in rows_of(d)] == [
+        ("6001", "Лимбажи"), ("6003", "Звейниекциемс")]
+
+
 def test_tables_with_the_station_are_never_linked(write_book):
     # Елгава—Riga and Riga—Лиелварде in two chapters: each row as printed,
     # only Лиелварде—Айзкраукле, without Riga, extends one. There only the

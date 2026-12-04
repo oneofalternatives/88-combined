@@ -341,21 +341,28 @@ def turns_page(a, b):
             and b["seq"] == a["seq"] + a["direction"])
 
 
-def joins(end, start):
-    """True when a column that ends at stop `end` goes on in one that starts
-    at `start`: the same stop, and its arrival or departure printed the same."""
-    return end[0] == start[0] and any(
+def same_stop(a, b):
+    """The same stop, its arrival or departure printed the same."""
+    return a[0] == b[0] and any(
         x.strip() == y.strip() and cell_kind(x) == "time"
-        for x, y in zip(end[1:], start[1:]))
+        for x, y in zip(a[1:], b[1:]))
+
+
+def joins(a, b):
+    """True when timed run a goes on in timed run b: a ends with the stops b
+    starts with, one or more (Саулкрасты, Звейниекциемс on scans 60, 75),
+    each with a time in common."""
+    return any(all(same_stop(x, y) for x, y in zip(a[-k:], b[:k]))
+               for k in range(1, min(len(a), len(b)) + 1))
 
 
 def link(columns, errors):
     """Fill "from" and "to" in the row of each column: its first and last
     stop, or past them in a table without the station, which the station's
     output would never show (Лиелварде—Айзкраукле on scans 48, 49). A column
-    goes on in another when the train number is the same and the end stop of
-    one is the start stop of the other, with a time in common, or the table
-    goes on over the page. Two tables with the station are never linked:
+    goes on in another when the train number is the same and one ends with
+    the stops the other starts with, times in common, or the table goes on
+    over the page. Two tables with the station are never linked:
     each is in the output as printed."""
     by_number = {}
     for k, c in enumerate(columns):
@@ -369,7 +376,7 @@ def link(columns, errors):
         nxt = sorted({o for num in nums for o in by_number[num]
                       if o != k and columns[o]["timed"]
                       and not (c["has station"] and columns[o]["has station"])
-                      and (joins(c["timed"][-1], columns[o]["timed"][0])
+                      and (joins(c["timed"], columns[o]["timed"])
                            or turns_page(c, columns[o]))})
         if len(nxt) > 1:
             errors.append(f"{c['where']}: train {c['number']} goes on in "

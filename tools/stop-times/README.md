@@ -51,8 +51,9 @@ without the station. A merge mark `⟨…⟩` anywhere in the book rejects it.
   two ends of a bypass link (`BYPASSES`, for Riga `Яняварты` and `Ошкалны`).
 - `from` and `to` are the first and last stop with a time in the column.
   If the run goes on in a table without the station (same number, starts
-  where the column ends, same time there), they take its far end: 6413 is
-  `Айзкраукле`—`Слока`, not `Лиелварде`—`Слока` (scans 48, 49). A table
+  with the stops the column ends with, same times there), they take its far
+  end: 6413 is `Айзкраукле`—`Слока`, not `Лиелварде`—`Слока` (scans 48, 49),
+  6868 is `Рига-пасс.`—`Лимбажи`, not `Звейниекциемс` (scans 60, 75). A table
   split over two pages, with the caption on both, is followed the same way:
   698 is `Рига-пасс.`—`Бигосово` (scan 95). Two tables with the station are
   never linked.
