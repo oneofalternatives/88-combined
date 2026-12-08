@@ -394,14 +394,9 @@ From `books/1988-1989-weekends/attempts/normalized-01`, one row per train column
 
 ## Marks
 
-| mark | printed in the book                                             |
-|======|=================================================================|
-| Д    | `Д` after the train number                                      |
-| ДР   | `ДР` after the train number                                     |
-| *    | `*` after the train number                                      |
-| **   | `**` after the train number, or `(По особому назначению)`       |
-| ***  | `***` after the train number                                    |
-| вых  | `По выходным дням` before the train number                      |
-| ДИЗ  | `ДИЗЕЛЬНЫЙ` in the page caption                                 |
-| П    | `Пригородный п. №` in the caption                               |
-| w…   | `(по вторникам, …)` in the caption: the days, 1 = Mon … 7 = Sun |
+| mark | placement                                                 | meaning                                                                    |
+|======|===========================================================|============================================================================|
+| ДР   | `ДР` after the train number                               | ДР1 diesel train                                                           |
+| *    | `*` after the train number                                | runs, cancelled when there are few passengers                              |
+| **   | `**` after the train number, or `(По особому назначению)` | runs only when needed, when there are many passengers                      |
+| ***  | `***` after the train number                              | runs only when needed, on top of `**`, when there are even more passengers |

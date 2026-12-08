@@ -99,7 +99,14 @@ book prints them; `6311б*` gives no `6311б`, marks `*`.
 | weekdays      | `w…`  | caption, `(по вторникам, …)`       |
 
 - The marks column holds codes, in this order, joined by `, `.
-- The output ends with a legend of all nine codes, always the same.
+- Each book lists the codes it prints in
+  `books/<book>/tools/stop-times/marks.md`. The tool reads its first table:
+  the `mark` column (the code, backticks allowed) and the `meaning` column.
+  Other columns and the text around it are notes: where the meaning comes
+  from, the book's own words. A mark means what that book says, and the
+  books differ (`**`).
+- The output ends with a legend of the book's codes, in this order: mark,
+  placement (the form above), meaning (from `marks.md`).
 - Weekdays: `w` and the days of a `(по …)` caption note as digits, 1 = Mon …
   7 = Sun. Page 192, `(по вторникам, четвергам, субботам, воскресеньям)`,
   gives `w2467`. It marks every train on the page, on any page shape.
@@ -156,6 +163,8 @@ book prints them; `6311б*` gives no `6311б`, marks `*`.
   - a caption count mismatch
   - a `(по …)` caption note that is not all day names, or two of them
   - text left in a train cell after number, number2 and marks
+  - a mark not in the book's `marks.md`; a row there with an unknown code,
+    no meaning or a code listed twice; no table there, or no `marks.md`
   - a column that goes on in two columns, or two that go on in one
   - links that run in a loop
   - anything else unparseable that this spec gives no rule for

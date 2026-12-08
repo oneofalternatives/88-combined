@@ -52,11 +52,24 @@ def scan_file(scan, halves, folios):
     return "\n".join(out)
 
 
+ALL_MARKS = ["Д", "ДР", "*", "**", "***", "вых", "ДИЗ", "П", "w…"]
+
+
+def marks_md(*rows):
+    """A book's marks.md: a title, a line, then the table (first row on line 7)."""
+    return ("# Marks\n\nWhat they mean.\n\n| mark | meaning |\n| ---- | ------- |\n"
+            + "".join(f"| {m} | {t} |\n" for m, t in rows))
+
+
 @pytest.fixture
 def write_book(tmp_path):
-    """Write one scan file into tmp_path/book; return the dir."""
-    d = tmp_path / "book"
-    d.mkdir()
+    """Write one scan file into a book's attempts/normalized-01, next to a
+    marks.md with every code; return the dir."""
+    d = tmp_path / "books" / "b" / "attempts" / "normalized-01"
+    d.mkdir(parents=True)
+    tool = tmp_path / "books" / "b" / "tools" / "stop-times"
+    tool.mkdir(parents=True)
+    (tool / "marks.md").write_text(marks_md(*[(f"`{m}`", f"means {m}") for m in ALL_MARKS]))
 
     def write(scan, halves, folios=None):
         folios = folios or [2 * scan - 4, 2 * scan - 3][:len(halves)]
@@ -442,16 +455,90 @@ def test_main_writes_an_aligned_table(write_book, tmp_path):
     assert table[2].split("|")[3].strip() == "6001"
 
 
-def test_main_ends_with_the_full_marks_legend(write_book, tmp_path):
+def marks_file(d):
+    return d.parent.parent / "tools" / "stop-times" / "marks.md"
+
+
+def legend(dest):
+    """[(mark, placement, meaning)] after the legend's head."""
+    head, legend = dest.read_text().split("## Marks\n\n")
+    lines = legend.splitlines()
+    assert len({len(ln) for ln in lines}) == 1
+    assert [c.strip() for c in lines[0].split("|")[1:-1]] == ["mark", "placement", "meaning"]
+    return [tuple(c.strip() for c in ln.split("|")[1:-1]) for ln in lines[2:]]
+
+
+def test_main_ends_with_the_marks_legend(write_book, tmp_path):
     t = suburban_table(["Огре", RIGA], [("—", "10.00"), ("10.30", "—")])
     d = write_book(3, [("suburban", [t])], folios=[2])
     dest = tmp_path / "out.md"
     assert st.main([str(d), "--dest", str(dest)]) == 0
-    head, legend = dest.read_text().split("## Marks\n\n")
-    lines = legend.splitlines()
-    assert len({len(ln) for ln in lines}) == 1
-    assert [ln.split("|")[1].strip() for ln in lines[2:]] == \
-        ["Д", "ДР", "*", "**", "***", "вых", "ДИЗ", "П", "w…"]
+    assert [m for m, _, _ in legend(dest)] == ALL_MARKS
+
+
+def test_legend_holds_the_first_table_in_legend_order(write_book, tmp_path):
+    t = suburban_table(["Огре", RIGA], [("—", "10.00"), ("10.30", "—")])
+    d = write_book(3, [("suburban", [t])], folios=[2])
+    marks_file(d).write_text(
+        "# Marks\n\n| mark  | source  | meaning       |\n|-|-|-|\n"
+        "| `***` | scan 04 | when needed   |\n| ДР    |         | diesel        |\n"
+        "| `w…`  |         | on these days |\n\n## Notes\n\n"
+        "| mark | meaning |\n| - | - |\n| `Д` | not this one |\n")
+    dest = tmp_path / "out.md"
+    assert st.main([str(d), "--dest", str(dest)]) == 0
+    assert legend(dest) == [
+        ("ДР", "`ДР` after the train number", "diesel"),
+        ("***", "`***` after the train number", "when needed"),
+        ("w…", "`(по вторникам, …)` in the caption", "on these days")]
+
+
+def test_mark_not_in_marks_md_writes_nothing(write_book, tmp_path, capsys):
+    rows = [["№ поездов", "6001***", "", "6003", ""],
+            ["Разд. пункты", "приб.", "отпр.", "приб.", "отпр."],
+            [RIGA, "—", "10.00", "—", "11.00"]]
+    d = write_book(3, [("suburban", [book_table(rows, header_count=2)])], folios=[2])
+    marks_file(d).write_text(marks_md(("`*`", "one"), ("`**`", "two")))
+    dest = tmp_path / "out.md"
+    assert st.main([str(d), "--dest", str(dest)]) == 1
+    assert not dest.exists()
+    assert ("scan 3, page 2: train 6001 has mark ***, not in marks.md"
+            in capsys.readouterr().err)
+
+
+def test_weekday_mark_checked_as_w(write_book, tmp_path, capsys):
+    t = suburban_table(["Огре", RIGA], [("—", "10.00"), ("10.30", "—")])
+    d = write_book(3, [("suburban", ["(по вторникам, субботам)", t])], folios=[2])
+    marks_file(d).write_text(marks_md(("`*`", "one")))
+    dest = tmp_path / "out.md"
+    assert st.main([str(d), "--dest", str(dest)]) == 1
+    assert "has mark w…, not in marks.md" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("text, error", [
+    (marks_md(("`*`", "one"), ("`****`", "four")), "marks.md:8: «****» is not a mark code"),
+    (marks_md(("`*`", "one"), ("`**`", "")), "marks.md:8: no meaning for **"),
+    (marks_md(("`*`", "one"), ("`*`", "again")), "marks.md:8: * listed twice"),
+    (marks_md(("`*`", "one")) + "| `**` | two | three |\n", "marks.md:8: 3 cells, the head has 2"),
+    ("# Marks\n\nnone yet\n", "marks.md: no table"),
+    ("| code | text |\n| - | - |\n| `*` | one |\n", "marks.md:1: no mark and meaning columns"),
+])
+def test_bad_marks_md_writes_nothing(write_book, tmp_path, capsys, text, error):
+    t = suburban_table(["Огре", RIGA], [("—", "10.00"), ("10.30", "—")])
+    d = write_book(3, [("suburban", [t])], folios=[2])
+    marks_file(d).write_text(text)
+    dest = tmp_path / "out.md"
+    assert st.main([str(d), "--dest", str(dest)]) == 1
+    assert error in capsys.readouterr().err
+
+
+def test_no_marks_md_writes_nothing(write_book, tmp_path, capsys):
+    t = suburban_table(["Огре", RIGA], [("—", "10.00"), ("10.30", "—")])
+    d = write_book(3, [("suburban", [t])], folios=[2])
+    marks_file(d).unlink()
+    dest = tmp_path / "out.md"
+    assert st.main([str(d), "--dest", str(dest)]) == 1
+    assert not dest.exists()
+    assert "no marks.md for this book" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("flags, head", [

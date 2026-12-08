@@ -456,14 +456,13 @@ From `books/1988-1989-workdays/attempts/normalized-01`, one row per train column
 
 ## Marks
 
-| mark | printed in the book                                             |
-|======|=================================================================|
-| Д    | `Д` after the train number                                      |
-| ДР   | `ДР` after the train number                                     |
-| *    | `*` after the train number                                      |
-| **   | `**` after the train number, or `(По особому назначению)`       |
-| ***  | `***` after the train number                                    |
-| вых  | `По выходным дням` before the train number                      |
-| ДИЗ  | `ДИЗЕЛЬНЫЙ` in the page caption                                 |
-| П    | `Пригородный п. №` in the caption                               |
-| w…   | `(по вторникам, …)` in the caption: the days, 1 = Mon … 7 = Sun |
+| mark | placement                                                 | meaning                                                                      |
+|======|===========================================================|==============================================================================|
+| Д    | `Д` after the train number                                | stops at депо—Засулаукс                                                      |
+| ДР   | `ДР` after the train number                               | ДР1 diesel train                                                             |
+| *    | `*` after the train number                                | runs, cancelled when there are few passengers                                |
+| **   | `**` after the train number, or `(По особому назначению)` | does not run, to leave time for repair works; runs only in exceptional cases |
+| вых  | `По выходным дням` before the train number                | runs on days off                                                             |
+| ДИЗ  | `ДИЗЕЛЬНЫЙ` in the page caption                           | diesel train                                                                 |
+| П    | `Пригородный п. №` in the caption                         | suburban train                                                               |
+| w…   | `(по вторникам, …)` in the caption                        | runs only on these days, 1 = Mon … 7 = Sun                                   |

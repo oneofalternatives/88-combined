@@ -37,7 +37,8 @@ MARK_RE = re.compile(r"⟨[^⟩]*⟩?")
 OPTIONAL = {"table": "add the table number on the page as a column",
             "column": "add the train column's place in its table as a column",
             "train": "add the raw train-number cell as a column"}
-# (mark, code in the output, how the book prints it), in output order
+# (mark, code in the output, where the book prints it), in output order.
+# What a mark means differs by book: books/<book>/tools/stop-times/marks.md.
 MARKS = [
     ("Д", "Д", "`Д` after the train number"),
     ("ДР", "ДР", "`ДР` after the train number"),
@@ -47,7 +48,7 @@ MARKS = [
     ("weekends", "вых", "`По выходным дням` before the train number"),
     ("ДИЗЕЛЬНЫЙ", "ДИЗ", "`ДИЗЕЛЬНЫЙ` in the page caption"),
     ("Пригородный", "П", "`Пригородный п. №` in the caption"),
-    ("weekdays", "w…", "`(по вторникам, …)` in the caption: the days, 1 = Mon … 7 = Sun"),
+    ("weekdays", "w…", "`(по вторникам, …)` in the caption"),
 ]
 COLUMNS = ["scan", "page", "table", "column", "train", "number", "number2",
            "marks", "from", "to", "arrival", "departure",
@@ -176,6 +177,11 @@ def caption_days(items):
     if not words or any(w not in DAYS for w in words):
         raise Reject(f"not a weekday note: {notes[0]}")
     return "w" + "".join(str(n) for n in sorted({DAYS.index(w) + 1 for w in words}))
+
+
+def mark_codes(text):
+    """The marks cell of a row -> its legend codes (w2467 -> w…)."""
+    return ["w…" if WEEKDAYS_RE.fullmatch(c) else c for c in text.split(", ") if c]
 
 
 def mark_list(marks):
@@ -440,6 +446,51 @@ def train_cells(table, pairs, shape, items, rows, err):
 
 
 # ---------------------------------------------------------------- book
+def marks_file(src):
+    """books/<book>/attempts/<dir> -> books/<book>/tools/stop-times/marks.md,
+    or None when src isn't a scan dir in a book's attempts/."""
+    parent = src.resolve().parent
+    if parent.name != "attempts":
+        return None
+    return parent.parent / "tools" / Path(__file__).resolve().parent.name / "marks.md"
+
+
+def read_marks(path):
+    """({code: meaning} for the marks the book prints, errors).
+
+    marks.md: the first table, with a mark and a meaning column (others are
+    notes). A code may be in backticks: `**`."""
+    known = {code for _, code, _ in MARKS}
+    marks, errors = {}, []
+    rows = []
+    for ln, line in enumerate(path.read_text().splitlines(), 1):
+        if line.startswith("|"):
+            rows.append((ln, [c.strip() for c in line.strip().strip("|").split("|")]))
+        elif rows:
+            break
+    rows = [r for r in rows if not set("".join(r[1])) <= set("-=: ")]
+    if not rows:
+        return marks, [f"{path.name}: no table"]
+    (ln, head), body = rows[0], rows[1:]
+    if "mark" not in head or "meaning" not in head:
+        return marks, [f"{path.name}:{ln}: no mark and meaning columns"]
+    for ln, cells in body:
+        if len(cells) != len(head):
+            errors.append(f"{path.name}:{ln}: {len(cells)} cells, the head has {len(head)}")
+            continue
+        code = cells[head.index("mark")].strip("`")
+        meaning = cells[head.index("meaning")]
+        if code not in known:
+            errors.append(f"{path.name}:{ln}: «{code}» is not a mark code")
+        elif not meaning:
+            errors.append(f"{path.name}:{ln}: no meaning for {code}")
+        elif code in marks:
+            errors.append(f"{path.name}:{ln}: {code} listed twice")
+        else:
+            marks[code] = meaning
+    return marks, errors
+
+
 def scan_files(src):
     return sorted(src.glob("scan-*.md"), key=lambda p: int(re.findall(r"\d+", p.name)[0]))
 
@@ -490,7 +541,7 @@ def md_table(titles, rows):
             + [line(r) for r in rows])
 
 
-def to_markdown(rows, station, src, extra=(), hide=()):
+def to_markdown(rows, station, src, marks, extra=(), hide=()):
     cols = [c for c in COLUMNS
             if (c not in OPTIONAL or c in extra) and c not in hide]
     out = [f"# Stop times at {station}", "",
@@ -498,8 +549,9 @@ def to_markdown(rows, station, src, extra=(), hide=()):
     out += md_table([TITLES.get(c, c) for c in cols],
                     [[r[c] for c in cols] for r in rows])
     out += ["", "## Marks", ""]
-    out += md_table(["mark", "printed in the book"],
-                    [[code, form] for _, code, form in MARKS])
+    out += md_table(["mark", "placement", "meaning"],
+                    [[code, form, marks[code]] for _, code, form in MARKS
+                     if code in marks])
     return "\n".join(out) + "\n"
 
 
@@ -516,7 +568,17 @@ def main(argv=None):
     if not scan_files(args.src):
         print(f"{args.src}: no scan-*.md files", file=sys.stderr)
         return 1
-    rows, errors = stop_times(args.src, args.station)
+    path = marks_file(args.src)
+    if path is None or not path.exists():
+        print(f"{args.src}: no marks.md for this book (books/<book>/tools/stop-times/)",
+              file=sys.stderr)
+        return 1
+    marks, errors = read_marks(path)
+    rows, book_errors = stop_times(args.src, args.station)
+    errors += book_errors
+    errors += [f"scan {r['scan']}, page {r['page']}: train {r['number']} has mark "
+               f"{c}, not in marks.md" for r in rows for c in mark_codes(r["marks"])
+               if c not in marks]
     if not args.no2:
         errors += [f"scan {r['scan']}, page {r['page']}: train {r['number']} "
                    f"has no2 {r['number2']}, add --no2 to show it"
@@ -530,7 +592,7 @@ def main(argv=None):
     if not rows:
         print(f"no train column has a row for {args.station}", file=sys.stderr)
         return 1
-    args.dest.write_text(to_markdown(rows, args.station, args.src,
+    args.dest.write_text(to_markdown(rows, args.station, args.src, marks,
                                       [c for c in OPTIONAL if getattr(args, c)],
                                       [] if args.no2 else ["number2"]))
     print(f"{len(rows)} rows -> {args.dest}")
